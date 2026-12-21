@@ -43,13 +43,20 @@ copy in `~/.local/share/cordial/builds/` (in the Flatpak,
   and does not follow its updates: from then on the build changes when you
   update it in Cordial (**Settings → Updates**), not when Sober updates.
 - **You have your own APK:** **Settings → Version → Import from a file** copies
-  it into the store the same way. Keep `base.apk` and `split_config.x86_64.apk`
-  in one folder: on a split build the engine is in the split, and Cordial says
-  which file it looked for if it finds none. In the Flatpak the file chooser may
-  hand Cordial only the file you picked, so a split build's other half would not
-  be seen (INFERRED, not tried): import a single combined APK there, or copy
-  Sober's build. To run one APK for a single launch
-  without filing it, start Cordial with `CORDIAL_APK=/path/to/base.apk`.
+  a single APK into the store after checking Roblox's signing certificate. For a
+  split build, choose **Import split APKs from a folder** and select the folder
+  containing `base.apk` and the split for this machine's architecture:
+  `split_config.x86_64.apk` on x86-64 or `split_config.arm64_v8a.apk` on
+  aarch64. Cordial checks the imported build's signatures against Roblox's
+  trusted certificate; it does not accept unsigned or differently signed APKs.
+  Folder selection through the Flatpak file portal is not yet verified on a
+  built Flatpak, so treat that path as untested there.
+- **APKM, APKS and XAPK:** direct import of these archive formats is not
+  implemented. If you use a trusted tool to extract one, use the folder import
+  above and make sure it contains the base APK and the split required by this
+  device. Each APK still has to pass Cordial's Roblox signature check.
+  To run one APK for a single launch without filing it, start Cordial with
+  `CORDIAL_APK=/path/to/base.apk`.
 - **Upgrading from an older Cordial:** the first launch files whatever the old
   layout ran (Cordial's own download, Sober's copy, or an APK chosen in Settings)
   into the store, once. An APK chosen in Settings is imported, every profile with
