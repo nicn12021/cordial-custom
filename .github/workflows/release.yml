@@ -173,7 +173,7 @@ jobs:
 
   appimage:
     needs: scope
-    if: needs.scope.outputs.full == 'true'
+    # Source changes can break the AppImage even when packaging files are untouched.
     # **Not Fedora, since ADR-032.** Fedora 44's glibc is 2.43, four minor
     # versions past the 2.39 floor `check-glibc-floor.sh` declares, and glibc
     # is backward compatible only -- so everything this job bundled came out
@@ -235,6 +235,11 @@ jobs:
         with:
           fetch-depth: 0
           submodules: recursive
+      # Forks do not automatically inherit the upstream repository's tags.
+      # The package version scripts use git describe, so fetch upstream tags
+      # before packaging; otherwise a fork PR fails with "No names found".
+      - name: Fetch upstream version tags
+        run: git fetch --force https://github.com/luohoa97/cordial.git '+refs/tags/*:refs/tags/*'
       - name: git safe.directory
         # This container runs as root over a workspace actions/checkout left
         # owned by the runner's UID, and git 2.35.2+ (CVE-2022-24765) refuses
@@ -354,6 +359,11 @@ jobs:
         with:
           fetch-depth: 0
           submodules: recursive
+      # Forks do not automatically inherit the upstream repository's tags.
+      # The package version scripts use git describe, so fetch upstream tags
+      # before packaging; otherwise a fork PR fails with "No names found".
+      - name: Fetch upstream version tags
+        run: git fetch --force https://github.com/luohoa97/cordial.git '+refs/tags/*:refs/tags/*'
       - name: git safe.directory
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: actions/cache for the crate registry
@@ -425,6 +435,11 @@ jobs:
         with:
           fetch-depth: 0
           submodules: recursive
+      # Forks do not automatically inherit the upstream repository's tags.
+      # The package version scripts use git describe, so fetch upstream tags
+      # before packaging; otherwise a fork PR fails with "No names found".
+      - name: Fetch upstream version tags
+        run: git fetch --force https://github.com/luohoa97/cordial.git '+refs/tags/*:refs/tags/*'
       - name: git safe.directory
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: actions/cache for the crate registry
@@ -483,6 +498,11 @@ jobs:
           # source.
           fetch-depth: 0
           submodules: false
+      # Forks do not automatically inherit the upstream repository's tags.
+      # The package version scripts use git describe, so fetch upstream tags
+      # before packaging; otherwise a fork PR fails with "No names found".
+      - name: Fetch upstream version tags
+        run: git fetch --force https://github.com/luohoa97/cordial.git '+refs/tags/*:refs/tags/*'
       - name: Install what the PKGBUILD depends on
         # Read out of packaging/aur/cordial/PKGBUILD by sourcing it rather
         # than copied into this file, for the same reason the .rpm job uses
