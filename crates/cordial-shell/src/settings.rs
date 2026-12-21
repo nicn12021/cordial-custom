@@ -455,21 +455,28 @@ pub(crate) fn build_build_row(
     let row = adw::ActionRow::builder().title("Roblox build").build();
     row.set_subtitle_lines(4);
 
-    // Three rows, not three buttons on one: a row's suffixes are not given the
-    // width they ask for before its title and subtitle are, and with three
-    // buttons beside them the build's own line wrapped to one word a row.
+    // Separate rows keep the build actions readable beside their descriptions.
     let download = gtk::Button::with_label("Download Roblox");
     download.set_valign(gtk::Align::Center);
     row.add_suffix(&download);
 
     let file_row = adw::ActionRow::builder()
         .title("Import from a file")
-        .subtitle("Copy an APK you already have into Cordial. It is checked like a download.")
+        .subtitle("Import a single APK, or a base APK when its required split is accessible beside it. The Roblox signature is checked.")
         .build();
     file_row.set_subtitle_lines(3);
-    let import_file = gtk::Button::with_label("Import…");
+    let import_file = gtk::Button::with_label("Choose file…");
     import_file.set_valign(gtk::Align::Center);
     file_row.add_suffix(&import_file);
+
+    let folder_row = adw::ActionRow::builder()
+        .title("Import split APKs from a folder")
+        .subtitle("Choose the folder containing base.apk and the split required for this device. Every APK is checked against Roblox's signing certificate.")
+        .build();
+    folder_row.set_subtitle_lines(3);
+    let import_folder = gtk::Button::with_label("Choose folder…");
+    import_folder.set_valign(gtk::Align::Center);
+    folder_row.add_suffix(&import_folder);
 
     let sober_row = adw::ActionRow::builder()
         .title("Import from Sober")
@@ -490,8 +497,8 @@ pub(crate) fn build_build_row(
     meter.widget().set_margin_end(12);
 
     let refresh: Rc<dyn Fn()> = {
-        let (row, download, import_sober, import_file, sober_row) =
-            (row.clone(), download.clone(), import_sober.clone(), import_file.clone(), sober_row.clone());
+        let (row, download, import_sober, import_file, import_folder, sober_row) =
+            (row.clone(), download.clone(), import_sober.clone(), import_file.clone(), import_folder.clone(), sober_row.clone());
         Rc::new(move || {
             let entries = cordial_update::store::list();
             let latest = cordial_update::store::latest(&entries);
@@ -503,6 +510,7 @@ pub(crate) fn build_build_row(
             let blocked = install::updates_blocked().is_some();
             download.set_sensitive(!blocked);
             import_file.set_sensitive(!blocked);
+            import_folder.set_sensitive(!blocked);
             sober_row.set_visible(cordial_update::provider::import::sober_offer(&entries).is_some());
             import_sober.set_sensitive(!blocked);
             // The list of what is kept changes when this row's answer does.
@@ -523,7 +531,8 @@ pub(crate) fn build_build_row(
     let running: Rc<RefCell<Option<Arc<cordial_update::provider::Cancel>>>> = Rc::new(RefCell::new(None));
     {
         let (meter, refresh, busy) = (meter.clone(), refresh.clone(), busy.clone());
-        let (import_sober, import_file) = (import_sober.clone(), import_file.clone());
+        let (import_sober, import_file, import_folder) =
+            (import_sober.clone(), import_file.clone(), import_folder.clone());
         download.connect_clicked(move |button| {
             if let Some(cancel) = running.borrow().as_ref() {
                 cancel.stop();
@@ -541,6 +550,7 @@ pub(crate) fn build_build_row(
             button.set_label("Cancel");
             import_sober.set_sensitive(false);
             import_file.set_sensitive(false);
+            import_folder.set_sensitive(false);
 
             let (button, meter_done, refresh, running, busy) =
                 (button.clone(), meter.clone(), refresh.clone(), running.clone(), busy.clone());
@@ -583,7 +593,7 @@ pub(crate) fn build_build_row(
     // Both imports end the same way and differ only in what they file.
     let import: Rc<dyn Fn(Box<dyn FnOnce() -> Result<String, String> + Send>)> = {
         let (meter, refresh, busy) = (meter.clone(), refresh.clone(), busy.clone());
-        let buttons = [download.clone(), import_sober.clone(), import_file.clone()];
+        let buttons = [download.clone(), import_sober.clone(), import_file.clone(), import_folder.clone()];
         Rc::new(move |work| {
             if busy.get() {
                 return;
@@ -652,8 +662,27 @@ pub(crate) fn build_build_row(
             });
         });
     }
+    {
+        let (import, window) = (import.clone(), window.clone());
+        import_folder.connect_clicked(move |_| {
+            let import = import.clone();
+            choose_file(&window, "Choose the folder containing the Roblox APKs", true, move |path| {
+                import(Box::new(move || {
+                    let found = cordial_update::provider::import::from_dir(&path)?;
+                    cordial_update::provider::import_and_tidy(
+                        &found,
+                        cordial_update::store::Source::for_path(&path),
+                        &cordial_update::install::Store::live(cordial_shell::profile::all_pinned_versions()),
+                        &cordial_update::provider::Cancel::new(),
+                        &mut |_| {},
+                    )
+                    .map_err(|e| e.to_string())
+                }));
+            });
+        });
+    }
 
-    (vec![row, file_row, sober_row], meter)
+    (vec![row, file_row, folder_row, sober_row], meter)
 }
 
 /// "Roblox" — where the build is.
